@@ -1,65 +1,46 @@
-# Tech Stocks Alerts Bot
+# Tech Stocks Alerts V3
 
-Telegram bot that monitors major Technology stocks and posts **high-quality** alerts when they make significant moves.
+Multi-asset Telegram market scanner for US equities and Binance spot crypto markets. V3 adds technical screening, directional signals, PostgreSQL-backed cooldowns and Railway deployment configuration.
 
-Built with Node.js + Telegraf + Finnhub.
+## Features
+- US stock quotes and OHLCV candles through Finnhub.
+- 24/7 crypto spot quotes and completed candles through Binance public market-data endpoints.
+- RSI(14), MACD(12/26/9), EMA(9/21/50), VWAP, relative-volume and 20-candle breakout checks.
+- Separate bullish and bearish scores from 0–100.
+- Telegram commands: /status, /top, /stocks, /crypto.
+- PostgreSQL persistence for alert cooldowns and alert history.
+- Request timeouts, per-symbol error isolation, graceful shutdown and Node test suite.
 
-## Phase 2 Features
+## Requirements
+Node.js 22+, Telegram bot token and channel ID, Finnhub API key for equities, PostgreSQL database for production.
 
-- ✅ Only alerts during US market hours (9:30 AM – 4:00 PM ET)
-- ✅ Minimum **6%** move + **$1.5** absolute change required
-- ✅ Maximum **3 alerts** per check cycle
-- ✅ 90-minute cooldown per stock
-- ✅ Ranked Top Movers (🥇 🥈 🥉)
-- ✅ Clickable TradingView & Yahoo links
-- ✅ HTML formatting
-
-## Setup
-
-1. Clone the repo
+## Local setup
 ```bash
-git clone https://github.com/spanda6z/tech-stocks-alerts.git
-cd tech-stocks-alerts
 npm install
-```
-
-2. Create `.env`:
-```bash
 cp .env.example .env
-```
-
-3. Fill in:
-- `TELEGRAM_BOT_TOKEN` → from @BotFather
-- `TELEGRAM_CHANNEL_ID` → your channel
-- `FINNHUB_API_KEY` → from [finnhub.io](https://finnhub.io)
-
-4. Run:
-```bash
+# Add credentials and DATABASE_URL
+npm test
 npm start
 ```
 
-## Configuration
+## Railway deployment
+1. Create a Railway project and connect this GitHub repository.
+2. Configure the preview service to deploy branch feat/v3-multi-asset-intelligence.
+3. Add a Railway PostgreSQL service.
+4. Add variables from .env.example. Set DATABASE_URL to the Railway PostgreSQL reference variable.
+5. Deploy using Dockerfile and railway.toml.
+6. Verify logs, Telegram delivery, database tables and /health before promoting the branch.
+7. Keep the production service on main until review and merge.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `MIN_PERCENT_CHANGE` | `6` | Minimum % move required |
-| `MIN_DOLLAR_CHANGE` | `1.5` | Minimum $ move required |
-| `POLL_INTERVAL_MS` | `120000` | Check every 2 minutes |
-| `COOLDOWN_MINUTES` | `90` | Cooldown per stock |
-| `MAX_ALERTS_PER_CYCLE` | `3` | Max alerts sent each cycle |
+## Signal scoring
+Each side is scored independently: RSI 15, MACD 20, EMA alignment 20, VWAP 15, relative volume 15, breakout 15. Default alert threshold is 65. Scores are heuristic screening scores, not calibrated success probabilities.
 
-## Example Alert
+## Limitations and operations
+- US holiday logic covers common full-day exchange holidays; early closes and exceptional closures need an authoritative exchange calendar.
+- Finnhub plan limits determine quote/candle availability. Quotes older than 15 minutes are rejected.
+- Binance public spot endpoints can be regionally unavailable; confirm legal and geographic availability before deployment.
+- Run a single worker replica initially. Multiple replicas require database-backed distributed locking and alert reservation.
+- Telegram delivery and database persistence are not exactly-once across external systems. Inspect logs after send failures.
+- AI explanations are intentionally deferred to a later release.
+- No orders are executed. Backtest and paper-trade signals before relying on them.
 
-```
-❗️ 7.42% Increase! ❗️
-🥇 Tech Movers #1 is now up 7.42% today
-
-Stock: NVIDIA (NVDA)
-Price: $148.23  |  Change: +10.25
-
-📊 TradingView   📊 Yahoo
-```
-
-## License
-
-MIT
