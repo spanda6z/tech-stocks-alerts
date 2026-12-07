@@ -1,23 +1,6 @@
-/**
- * Check if US stock market is currently open
- * Regular hours: Mon-Fri 9:30 AM - 4:00 PM Eastern Time
- */
-export function isMarketOpen() {
-  const now = new Date();
-
-  // Convert to Eastern Time
-  const etString = now.toLocaleString('en-US', { timeZone: 'America/New_York' });
-  const et = new Date(etString);
-
-  const day = et.getDay(); // 0 = Sunday, 6 = Saturday
-  if (day === 0 || day === 6) return false; // Weekend
-
-  const hours = et.getHours();
-  const minutes = et.getMinutes();
-  const totalMinutes = hours * 60 + minutes;
-
-  const marketOpen = 9 * 60 + 30;  // 9:30 AM
-  const marketClose = 16 * 60;     // 4:00 PM
-
-  return totalMinutes >= marketOpen && totalMinutes < marketClose;
-}
+const parts=d=>Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
+const nth=(y,m,w,n)=>{const d=new Date(Date.UTC(y,m-1,1));return 1+(7+w-d.getUTCDay())%7+(n-1)*7;},last=(y,m,w)=>{const d=new Date(Date.UTC(y,m,0));return d.getUTCDate()-(7+d.getUTCDay()-w)%7;};
+const easter=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),day=(h+l-7*m+114)%31+1;return new Date(Date.UTC(y,mo-1,day));};
+const obs=(y,m,d)=>{const x=new Date(Date.UTC(y,m-1,d));if(x.getUTCDay()===6)x.setUTCDate(d-1);if(x.getUTCDay()===0)x.setUTCDate(d+1);return(x.getUTCMonth()+1)+'-'+x.getUTCDate();};
+export function isUsMarketHoliday(y,m,d){const e=easter(y);e.setUTCDate(e.getUTCDate()-2);const dates=new Set([obs(y,1,1),obs(y,6,19),obs(y,7,4),obs(y,12,25),(e.getUTCMonth()+1)+'-'+e.getUTCDate(),'1-'+nth(y,1,1,3),'2-'+nth(y,2,1,3),'5-'+last(y,5,1),'9-'+nth(y,9,1,1),'11-'+nth(y,11,4,4)]);return dates.has(m+'-'+d);}
+export function isMarketOpen(now=new Date()){const p=parts(now),day=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday);if(day===0||day===6||isUsMarketHoliday(+p.year,+p.month,+p.day))return false;const mins=+p.hour*60+(+p.minute);return mins>=570&&mins<960;}
