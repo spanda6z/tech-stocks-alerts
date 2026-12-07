@@ -1,80 +1,12 @@
-import { Telegraf } from 'telegraf';
-import { config, TECH_STOCKS } from './config.js';
-import { getQuotes } from './finnhub.js';
-import { formatAlert } from './formatter.js';
-import { canAlert, markAlerted } from './storage.js';
-import { isMarketOpen } from './marketHours.js';
-
-const bot = new Telegraf(config.telegramToken);
-
-async function checkAndAlert() {
-  const timestamp = new Date().toISOString();
-
-  // Only run during US market hours
-  if (!isMarketOpen()) {
-    console.log(`[${timestamp}] Market closed — skipping`);
-    return;
-  }
-
-  console.log(`[${timestamp}] Checking tech stocks...`);
-
-  const quotes = await getQuotes(TECH_STOCKS);
-
-  // Filter: must meet both % and $ thresholds
-  const movers = quotes
-    .filter(q => {
-      if (q.dp === undefined || q.d === undefined) return false;
-      const meetsPercent = Math.abs(q.dp) >= config.minPercent;
-      const meetsDollar = Math.abs(q.d) >= config.minDollarChange;
-      return meetsPercent && meetsDollar;
-    })
-    .sort((a, b) => Math.abs(b.dp) - Math.abs(a.dp));
-
-  let alertsSent = 0;
-
-  for (let i = 0; i < movers.length; i++) {
-    if (alertsSent >= config.maxAlertsPerCycle) break;
-
-    const stock = movers[i];
-    if (!canAlert(stock.symbol, config.cooldownMinutes)) continue;
-
-    const message = formatAlert(stock, i + 1);
-
-    try {
-      await bot.telegram.sendMessage(config.channelId, message, {
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-      });
-
-      markAlerted(stock.symbol);
-      alertsSent++;
-      console.log(`✅ Alerted: ${stock.symbol} ${stock.dp.toFixed(2)}%`);
-    } catch (err) {
-      console.error(`Failed to send ${stock.symbol}:`, err.message);
-    }
-  }
-
-  if (alertsSent === 0) {
-    console.log('No qualifying alerts this cycle');
-  }
-}
-
-async function start() {
-  if (!config.telegramToken || !config.finnhubKey) {
-    console.error('Missing TELEGRAM_BOT_TOKEN or FINNHUB_API_KEY in .env');
-    process.exit(1);
-  }
-
-  console.log('🚀 Tech Stocks Alert Bot started (Phase 2)');
-  console.log(`Watching ${TECH_STOCKS.length} tech stocks`);
-  console.log(`Min move: ${config.minPercent}% + $${config.minDollarChange}`);
-  console.log(`Max alerts/cycle: ${config.maxAlertsPerCycle}`);
-  console.log(`Cooldown every ${config.pollInterval / 1000}s | Cooldown: ${config.cooldownMinutes}min`);
-  console.log('Only alerts during US market hours (9:30–16:00 ET)\n');
-
-  // Run immediately, then on interval
-  await checkAndAlert();
-  setInterval(checkAndAlert, config.pollInterval);
-}
-
-start().catch(console.error);
+import {createServer} from 'node:http';import {Telegraf} from 'telegraf';import {config,validateConfig} from './config.js';import {isMarketOpen} from './marketHours.js';import {scanStocks,scanCrypto} from './scanner.js';import {canSend,markSent} from './storage.js';import {formatAlert} from './formatter.js';import {migrate,getRecentSignals,closePool} from './db.js';
+validateConfig();const bot=new Telegraf(config.telegramToken);let stockBusy=false,cryptoBusy=false,stopping=false;
+const health=createServer((req,res)=>{if(req.url==='/health'){res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true,"service":"tech-stocks-alerts-v3"}');}else{res.writeHead(404);res.end('not found');}});health.listen(Number(process.env.PORT||3000),'0.0.0.0');
+async function deliver(signals){signals.sort((a,b)=>b.technical.score-a.technical.score);for(const s of signals){if(!await canSend(s))continue;try{await bot.telegram.sendMessage(config.channelId,formatAlert(s),{parse_mode:'HTML',disable_web_page_preview:true});await markSent(s);console.log('Alert sent '+s.symbol+' '+s.direction+' '+s.technical.score);}catch(e){console.error('Delivery failed '+s.symbol+': '+e.message);}}}
+async function stocks(){if(stockBusy||stopping||!isMarketOpen())return;stockBusy=true;try{const s=await scanStocks();await deliver(s);console.log('Stock scan complete: '+s.length);}catch(e){console.error('Stock scan failed',e);}finally{stockBusy=false;}}
+async function crypto(){if(cryptoBusy||stopping)return;cryptoBusy=true;try{const s=await scanCrypto();await deliver(s);console.log('Crypto scan complete: '+s.length);}catch(e){console.error('Crypto scan failed',e);}finally{cryptoBusy=false;}}
+bot.command('status',ctx=>ctx.reply('V3 online\nStocks: '+config.enableStocks+'\nCrypto: '+config.enableCrypto+'\nMin score: '+config.minSignalScore+'\nCooldown: '+config.cooldownMinutes+'m'));
+bot.command('top',async ctx=>{try{const rows=await getRecentSignals(10);return ctx.reply(rows.length?rows.map((r,i)=>(i+1)+'. '+r.symbol+' · '+r.direction+' · '+r.score+'/100 · '+r.asset_class).join('\n'):'No recorded signals yet.');}catch{return ctx.reply('Signal history unavailable.');}});
+bot.command('stocks',ctx=>ctx.reply('Watching stocks: '+config.stockSymbols.join(', ')));
+bot.command('crypto',ctx=>ctx.reply('Watching crypto: '+config.cryptoSymbols.join(', ')));
+async function start(){await migrate();await bot.launch();console.log('Tech Stocks Alerts V3 started');await Promise.all([stocks(),crypto()]);const a=setInterval(stocks,config.stockScanInterval),b=setInterval(crypto,config.cryptoScanInterval);const stop=async sig=>{if(stopping)return;stopping=true;clearInterval(a);clearInterval(b);health.close();bot.stop(sig);await closePool();process.exit(0);};process.once('SIGINT',()=>stop('SIGINT'));process.once('SIGTERM',()=>stop('SIGTERM'));}
+start().catch(e=>{console.error('Startup failed:',e);process.exit(1);});
