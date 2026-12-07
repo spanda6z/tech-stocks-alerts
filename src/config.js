@@ -1,22 +1,4 @@
 import 'dotenv/config';
-
-export const config = {
-  telegramToken: process.env.TELEGRAM_BOT_TOKEN,
-  channelId: process.env.TELEGRAM_CHANNEL_ID,
-  finnhubKey: process.env.FINNHUB_API_KEY,
-
-  // Stricter defaults
-  minPercent: Number(process.env.MIN_PERCENT_CHANGE || 6),
-  minDollarChange: Number(process.env.MIN_DOLLAR_CHANGE || 1.5),
-  pollInterval: Number(process.env.POLL_INTERVAL_MS || 120000),
-  cooldownMinutes: Number(process.env.COOLDOWN_MINUTES || 90),
-  maxAlertsPerCycle: Number(process.env.MAX_ALERTS_PER_CYCLE || 3),
-};
-
-// Curated high-quality Tech list
-export const TECH_STOCKS = [
-  'NVDA', 'AAPL', 'MSFT', 'GOOGL', 'GOOG', 'META', 'AMZN', 'TSLA',
-  'AVGO', 'AMD', 'INTC', 'CRM', 'ORCL', 'ADBE', 'CSCO', 'QCOM',
-  'TXN', 'AMAT', 'LRCX', 'KLAC', 'SNPS', 'CDNS', 'NOW', 'PANW',
-  'CRWD', 'SNOW', 'PLTR', 'UBER', 'SHOP', 'SQ', 'COIN'
-];
+const num=(k,d,min=1)=>{const v=Number(process.env[k]??d);if(!Number.isFinite(v)||v<min)throw Error('Invalid '+k);return v;};
+export const config={telegramToken:process.env.TELEGRAM_BOT_TOKEN,channelId:process.env.TELEGRAM_CHANNEL_ID,finnhubKey:process.env.FINNHUB_API_KEY,databaseUrl:process.env.DATABASE_URL,stockScanInterval:num('STOCK_SCAN_INTERVAL_MS',120000,10000),cryptoScanInterval:num('CRYPTO_SCAN_INTERVAL_MS',60000,10000),minSignalScore:num('MIN_SIGNAL_SCORE',65,0),cooldownMinutes:num('ALERT_COOLDOWN_MINUTES',90),quoteTimeoutMs:num('QUOTE_TIMEOUT_MS',10000,1000),stockSymbols:(process.env.STOCK_SYMBOLS||'NVDA,AAPL,MSFT,GOOGL,AMZN,META,TSLA,AMD,AVGO,ORCL,PLTR,COIN,CRM,NFLX,SMCI,MU').split(',').map(x=>x.trim().toUpperCase()).filter(Boolean),cryptoSymbols:(process.env.CRYPTO_SYMBOLS||'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT,DOGEUSDT,ADAUSDT,AVAXUSDT,LINKUSDT,SUIUSDT,LTCUSDT,DOTUSDT').split(',').map(x=>x.trim().toUpperCase()).filter(Boolean),stockResolution:process.env.STOCK_CANDLE_RESOLUTION||'15',cryptoInterval:process.env.CRYPTO_CANDLE_INTERVAL||'15m',enableStocks:process.env.ENABLE_STOCKS!=='false',enableCrypto:process.env.ENABLE_CRYPTO!=='false'};
+export function validateConfig(){if(!config.telegramToken)throw Error('Missing TELEGRAM_BOT_TOKEN');if(!config.channelId)throw Error('Missing TELEGRAM_CHANNEL_ID');if(process.env.NODE_ENV==='production'&&!config.databaseUrl)throw Error('DATABASE_URL required');if(config.enableStocks&&!config.finnhubKey)throw Error('FINNHUB_API_KEY required');}
