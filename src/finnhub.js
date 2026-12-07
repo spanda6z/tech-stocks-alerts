@@ -1,34 +1,5 @@
-import fetch from 'node-fetch';
-import { config } from './config.js';
-
-const BASE = 'https://finnhub.io/api/v1';
-
-export async function getQuote(symbol) {
-  const url = `${BASE}/quote?symbol=${symbol}&token=${config.finnhubKey}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Quote failed for ${symbol}: ${res.status}`);
-  return res.json();
-}
-
-export async function getProfile(symbol) {
-  const url = `${BASE}/stock/profile2?symbol=${symbol}&token=${config.finnhubKey}`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  return res.json();
-}
-
-// Batch quotes with small delay to respect rate limits
-export async function getQuotes(symbols) {
-  const results = [];
-  for (const symbol of symbols) {
-    try {
-      const quote = await getQuote(symbol);
-      results.push({ symbol, ...quote });
-      // Gentle rate limit (Finnhub free tier is 60 calls/min)
-      await new Promise(r => setTimeout(r, 200));
-    } catch (err) {
-      console.error(err.message);
-    }
-  }
-  return results;
-}
+import {config} from './config.js';const base='https://finnhub.io/api/v1';
+async function request(path){const r=await fetch(base+path,{signal:AbortSignal.timeout(config.quoteTimeoutMs)});if(!r.ok)throw Error('Finnhub HTTP '+r.status);return r.json();}
+export async function getQuote(symbol){const q=await request('/quote?symbol='+encodeURIComponent(symbol)+'&token='+encodeURIComponent(config.finnhubKey));if(!Number.isFinite(q.c)||!Number.isFinite(q.pc)||!Number.isFinite(q.t)||q.t<=0)throw Error('Invalid quote '+symbol);if(Date.now()/1000-q.t>900)throw Error('Stale quote '+symbol);return{symbol,price:q.c,change:q.d,changePercent:q.dp,previousClose:q.pc,timestamp:q.t};}
+export async function getCandles(symbol,resolution=config.stockResolution){const to=Math.floor(Date.now()/1000),from=to-240*3600;const d=await request('/stock/candle?symbol='+encodeURIComponent(symbol)+'&resolution='+resolution+'&from='+from+'&to='+to+'&token='+encodeURIComponent(config.finnhubKey));if(d.s!=='ok'||!Array.isArray(d.c)||d.c.length<60)throw Error('Insufficient candle history '+symbol);return d.c.map((close,i)=>({open:d.o[i],high:d.h[i],low:d.l[i],close,volume:d.v[i],time:d.t[i]*1000})).filter(c=>[c.open,c.high,c.low,c.close,c.volume].every(Number.isFinite));}
+export async function getQuotes(symbols){const rs=await Promise.allSettled(symbols.map(async symbol=>({...await getQuote(symbol),assetClass:'stock'})));return rs.flatMap((r,i)=>{if(r.status==='fulfilled')return[r.value];console.error('Finnhub '+symbols[i]+': '+r.reason.message);return[];});}
