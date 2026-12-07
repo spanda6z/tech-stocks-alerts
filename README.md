@@ -1,16 +1,18 @@
 # Tech Stocks Alerts Bot
 
-Telegram bot that monitors major Technology stocks and posts alerts when they make significant moves.
+Telegram bot that monitors major Technology stocks and posts **high-quality** alerts when they make significant moves.
 
 Built with Node.js + Telegraf + Finnhub.
 
-## Features
+## Phase 2 Features
 
-- Watches a curated list of high-quality Tech stocks (NVDA, AAPL, MSFT, META, AVGO, AMD, etc.)
-- Alerts on percentage moves above a configurable threshold
-- Ranked by magnitude of move
-- Cooldown to avoid spam
-- Clean message format inspired by crypto trending alerts
+- ✅ Only alerts during US market hours (9:30 AM – 4:00 PM ET)
+- ✅ Minimum **6%** move + **$1.5** absolute change required
+- ✅ Maximum **3 alerts** per check cycle
+- ✅ 90-minute cooldown per stock
+- ✅ Ranked Top Movers (🥇 🥈 🥉)
+- ✅ Clickable TradingView & Yahoo links
+- ✅ HTML formatting
 
 ## Setup
 
@@ -21,40 +23,41 @@ cd tech-stocks-alerts
 npm install
 ```
 
-2. Create a `.env` file from the example:
+2. Create `.env`:
 ```bash
 cp .env.example .env
 ```
 
-3. Fill in the values:
-- Get a free Finnhub API key at [https://finnhub.io](https://finnhub.io)
-- Create a Telegram bot with [@BotFather](https://t.me/BotFather)
-- Create a channel and add the bot as an administrator
-- Put the bot token and channel ID in `.env`
+3. Fill in:
+- `TELEGRAM_BOT_TOKEN` → from @BotFather
+- `TELEGRAM_CHANNEL_ID` → your channel
+- `FINNHUB_API_KEY` → from [finnhub.io](https://finnhub.io)
 
-4. Run it:
+4. Run:
 ```bash
 npm start
 ```
 
 ## Configuration
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `MIN_PERCENT_CHANGE` | Minimum % move required to trigger an alert | `3.5` |
-| `POLL_INTERVAL_MS` | How often to check prices (ms) | `60000` |
-| `COOLDOWN_MINUTES` | Minutes before the same stock can alert again | `30` |
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MIN_PERCENT_CHANGE` | `6` | Minimum % move required |
+| `MIN_DOLLAR_CHANGE` | `1.5` | Minimum $ move required |
+| `POLL_INTERVAL_MS` | `120000` | Check every 2 minutes |
+| `COOLDOWN_MINUTES` | `90` | Cooldown per stock |
+| `MAX_ALERTS_PER_CYCLE` | `3` | Max alerts sent each cycle |
 
 ## Example Alert
 
 ```
-❗️ 5.82% Increase! ❗️
-🥇 Tech Movers #1 is now up 5.82% today
+❗️ 7.42% Increase! ❗️
+🥇 Tech Movers #1 is now up 7.42% today
 
 Stock: NVIDIA (NVDA)
-Price: $148.23  |  Change: +8.15
+Price: $148.23  |  Change: +10.25
 
-📊 TradingView  📊 Yahoo  🎖 Trade
+📊 TradingView   📊 Yahoo
 ```
 
 ## License
