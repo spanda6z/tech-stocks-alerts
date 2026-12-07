@@ -5,7 +5,7 @@ Multi-asset Telegram market scanner for US equities and Binance spot crypto mark
 ## Features
 - US stock quotes and OHLCV candles through Finnhub.
 - 24/7 crypto spot quotes and completed candles through Binance public market-data endpoints.
-- RSI(14), MACD(12/26/9), EMA(9/21/50), VWAP, relative-volume and 20-candle breakout checks.
+- RSI(14), MACD(12/26/9), EMA(9/21/50), session VWAP, relative-volume and 20-candle breakout checks.
 - Separate bullish and bearish scores from 0–100.
 - Telegram commands: /status, /top, /stocks, /crypto.
 - PostgreSQL persistence for alert cooldowns and alert history.
@@ -25,15 +25,15 @@ npm start
 
 ## Railway deployment
 1. Create a Railway project and connect this GitHub repository.
-2. Configure the preview service to deploy branch feat/v3-multi-asset-intelligence.
+2. Configure a preview service to deploy branch feat/v3-multi-asset-intelligence.
 3. Add a Railway PostgreSQL service.
 4. Add variables from .env.example. Set DATABASE_URL to the Railway PostgreSQL reference variable.
-5. Deploy using Dockerfile and railway.toml.
-6. Verify logs, Telegram delivery, database tables and /health before promoting the branch.
-7. Keep the production service on main until review and merge.
+5. Use a separate staging Telegram bot token and staging channel for preview. The production bot uses Telegram long polling, so two deployments must not poll with the same token.
+6. Deploy using Dockerfile and railway.toml; verify logs, database tables and /health.
+7. Keep the production service on main until review, staging validation and merge.
 
 ## Signal scoring
-Each side is scored independently: RSI 15, MACD 20, EMA alignment 20, VWAP 15, relative volume 15, breakout 15. Default alert threshold is 65. Scores are heuristic screening scores, not calibrated success probabilities.
+Each side is scored independently: RSI 15, MACD 20, EMA alignment 20, session VWAP 15, relative volume 15, breakout 15. Default alert threshold is 65. Scores are heuristic screening scores, not calibrated success probabilities.
 
 ## Limitations and operations
 - US holiday logic covers common full-day exchange holidays; early closes and exceptional closures need an authoritative exchange calendar.
@@ -43,4 +43,3 @@ Each side is scored independently: RSI 15, MACD 20, EMA alignment 20, VWAP 15, r
 - Telegram delivery and database persistence are not exactly-once across external systems. Inspect logs after send failures.
 - AI explanations are intentionally deferred to a later release.
 - No orders are executed. Backtest and paper-trade signals before relying on them.
-
