@@ -1,26 +1,2 @@
-export function formatAlert(stock, rank = null) {
-  const percent = Math.abs(stock.dp).toFixed(2);
-  const direction = stock.dp >= 0 ? 'Increase' : 'Decrease';
-  const emoji = stock.dp >= 0 ? '❗️' : '🔻';
-  const rankEmoji = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '📊';
-
-  let rankLine = '';
-  if (rank) {
-    rankLine = `${rankEmoji} <b>Tech Movers #${rank}</b> is now ${stock.dp >= 0 ? 'up' : 'down'} <b>${percent}%</b> today\n\n`;
-  }
-
-  const name = stock.name ? `${stock.name} (${stock.symbol})` : stock.symbol;
-  const price = stock.c?.toFixed(2);
-  const change = `${stock.d >= 0 ? '+' : ''}${stock.d?.toFixed(2)}`;
-
-  const tvLink = `https://www.tradingview.com/symbols/${stock.symbol}/`;
-  const yahooLink = `https://finance.yahoo.com/quote/${stock.symbol}`;
-
-  return (
-    `${emoji} <b>${percent}% ${direction}!</b> ${emoji}\n` +
-    rankLine +
-    `Stock: <b>${name}</b>\n` +
-    `Price: $${price}  |  Change: ${change}\n\n` +
-    `📊 <a href="${tvLink}">TradingView</a>   📊 <a href="${yahooLink}">Yahoo</a>`
-  );
-}
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+export function formatAlert(s){const t=s.technical,up=s.direction==='bullish',side=up?'BULLISH':'BEARISH',emoji=up?'🟢':'🔴',change=Number(s.changePercent),checks=Object.entries(t.checks||{}).filter(([,v])=>v).map(([k])=>k.toUpperCase()).join(' · ');const chart='https://www.tradingview.com/chart/?symbol='+encodeURIComponent(s.symbol);return[emoji+' <b>'+side+' SIGNAL · '+esc(s.assetClass.toUpperCase())+'</b>','<b>'+esc(s.symbol)+'</b> <code>'+esc(s.timeframe)+'</code>','Score: <b>'+t.score+'/100</b> · Price: <b>'+Number(s.price).toFixed(s.assetClass==='crypto'?6:2)+'</b>','Daily move: <b>'+(change>=0?'+':'')+change.toFixed(2)+'%</b>','','RSI: '+(t.rsi===null?'n/a':t.rsi.toFixed(1))+' · MACD: '+(t.macd>t.macdSignal?'bullish':'bearish'),'EMA 9/21/50: '+t.ema9.toFixed(4)+' / '+t.ema21.toFixed(4)+' / '+t.ema50.toFixed(4),'VWAP: '+t.vwap.toFixed(4)+' · Relative volume: '+t.relativeVolume.toFixed(2)+'x','Confirmations: '+esc(checks),'','<a href="'+chart+'">TradingView chart</a>','<i>Technical screen only, not a trade recommendation.</i>'].join('\n');}
