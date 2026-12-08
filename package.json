@@ -1,8 +1,8 @@
 {
   "name": "tech-stocks-alerts",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
-  "description": "Multi-asset market intelligence Telegram alerts for US equities and crypto",
+  "description": "Cross-asset market intelligence and technical signals for US equities and crypto spot markets",
   "engines": {
     "node": ">=22"
   },
