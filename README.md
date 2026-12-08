@@ -1,13 +1,14 @@
 # Tech Stocks Alerts V3
 
-Multi-asset Telegram market scanner for US equities and Binance spot crypto markets. V3 adds technical screening, directional signals, PostgreSQL-backed cooldowns and Railway deployment configuration.
+Multi-asset Telegram market scanner for US equities and Binance spot crypto markets. V3 adds technical screening, directional signals, a read-only live market dashboard, PostgreSQL-backed cooldowns and Railway deployment configuration.
 
 ## Features
 - US stock quotes and OHLCV candles through Finnhub.
 - 24/7 crypto spot quotes and completed candles through Binance public market-data endpoints.
+- Telegram `/markets` dashboard with Crypto and Stocks categories, top daily movers, refresh controls and per-symbol live quote details.
 - RSI(14), MACD(12/26/9), EMA(9/21/50), session VWAP, relative-volume and 20-candle breakout checks.
 - Separate bullish and bearish scores from 0–100.
-- Telegram commands: /status, /top, /stocks, /crypto.
+- Telegram commands: /status, /top, /stocks, /crypto, /markets.
 - PostgreSQL persistence for alert cooldowns and alert history.
 - Request timeouts, per-symbol error isolation, graceful shutdown and Node test suite.
 
@@ -36,6 +37,8 @@ npm start
 Each side is scored independently: RSI 15, MACD 20, EMA alignment 20, session VWAP 15, relative volume 15, breakout 15. Default alert threshold is 65. Scores are heuristic screening scores, not calibrated success probabilities.
 
 ## Limitations and operations
+- The market dashboard displays read-only quotes from Binance spot and Finnhub; it does not show perpetual futures contracts or place trades.
+- Daily movers are sorted by absolute percentage move and are not trade recommendations.
 - US holiday logic covers common full-day exchange holidays; early closes and exceptional closures need an authoritative exchange calendar.
 - Finnhub plan limits determine quote/candle availability. Quotes older than 15 minutes are rejected.
 - Binance public spot endpoints can be regionally unavailable; confirm legal and geographic availability before deployment.
