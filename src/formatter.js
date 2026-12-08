@@ -1,3 +1,5 @@
+import { Markup } from 'telegraf';
+
 export function formatAlert(stock, rank = null) {
   const percent = Math.abs(stock.dp).toFixed(2);
   const direction = stock.dp >= 0 ? 'Increase' : 'Decrease';
@@ -13,14 +15,30 @@ export function formatAlert(stock, rank = null) {
   const price = stock.c?.toFixed(2);
   const change = `${stock.d >= 0 ? '+' : ''}${stock.d?.toFixed(2)}`;
 
-  const tvLink = `https://www.tradingview.com/symbols/${stock.symbol}/`;
-  const yahooLink = `https://finance.yahoo.com/quote/${stock.symbol}`;
-
-  return (
+  const text =
     `${emoji} <b>${percent}% ${direction}!</b> ${emoji}\n` +
     rankLine +
     `Stock: <b>${name}</b>\n` +
-    `Price: $${price}  |  Change: ${change}\n\n` +
-    `📊 <a href="${tvLink}">TradingView</a>   📊 <a href="${yahooLink}">Yahoo</a>`
-  );
+    `Price: $${price}  |  Change: ${change}`;
+
+  return text;
+}
+
+export function getBuyKeyboard(symbol) {
+  const tv = `https://www.tradingview.com/symbols/${symbol}/`;
+  const yahoo = `https://finance.yahoo.com/quote/${symbol}`;
+  const webull = `https://www.webull.com/quote/nasdaq-${symbol.toLowerCase()}`;
+  // Fallback chart link
+  const chart = `https://www.tradingview.com/chart/?symbol=${symbol}`;
+
+  return Markup.inlineKeyboard([
+    [
+      Markup.button.url('📊 TradingView', tv),
+      Markup.button.url('📈 Yahoo', yahoo),
+    ],
+    [
+      Markup.button.url('🟢 Buy / Trade', webull),
+      Markup.button.url('📉 Chart', chart),
+    ],
+  ]);
 }

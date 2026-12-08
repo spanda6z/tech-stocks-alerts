@@ -4,15 +4,16 @@ Telegram bot that monitors major Technology stocks and posts **high-quality** al
 
 Built with Node.js + Telegraf + Finnhub.
 
-## Phase 2 Features
+## Phase 3 Features
 
+- ✅ **Buy Buttons** — Inline keyboard with TradingView, Yahoo, Webull Buy, and Chart links
+- ✅ **Persistent Tracking** — Alerts are saved to disk and survive restarts
+- ✅ **Stats Command** — `/stats` shows total alerts + most alerted stocks
 - ✅ Only alerts during US market hours (9:30 AM – 4:00 PM ET)
-- ✅ Minimum **6%** move + **$1.5** absolute change required
+- ✅ Minimum **6%** move + **$1.5** absolute change
 - ✅ Maximum **3 alerts** per check cycle
 - ✅ 90-minute cooldown per stock
 - ✅ Ranked Top Movers (🥇 🥈 🥉)
-- ✅ Clickable TradingView & Yahoo links
-- ✅ HTML formatting
 
 ## Setup
 
@@ -28,15 +29,21 @@ npm install
 cp .env.example .env
 ```
 
-3. Fill in:
-- `TELEGRAM_BOT_TOKEN` → from @BotFather
-- `TELEGRAM_CHANNEL_ID` → your channel
-- `FINNHUB_API_KEY` → from [finnhub.io](https://finnhub.io)
+3. Fill in your keys:
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHANNEL_ID`
+- `FINNHUB_API_KEY`
 
 4. Run:
 ```bash
 npm start
 ```
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `/stats` | Show total alerts and top alerted stocks |
 
 ## Configuration
 
@@ -57,8 +64,14 @@ npm start
 Stock: NVIDIA (NVDA)
 Price: $148.23  |  Change: +10.25
 
-📊 TradingView   📊 Yahoo
+[📊 TradingView] [📈 Yahoo]
+[🟢 Buy / Trade] [📉 Chart]
 ```
+
+## Data
+
+Alert history is stored in `/data/alerts.json`  
+Last alert times in `/data/lastAlerted.json`
 
 ## License
 
