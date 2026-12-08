@@ -34,6 +34,7 @@ async function showBoard(ctx,kind,edit=false){
   if(edit)return ctx.editMessageText(message,{parse_mode:'HTML',reply_markup:keyboard.reply_markup});
   return ctx.reply(message,{parse_mode:'HTML',reply_markup:keyboard.reply_markup});
 }
+bot.start(ctx=>ctx.reply('Welcome to TechForge Markets — V3 is online.\n\nAvailable commands:\n/status — bot status\n/markets — live crypto and stock movers\n/top — recent signals\n/stocks — watched stocks\n/crypto — watched crypto assets\n\nMarket data and alerts only; no trades are executed.'));
 bot.command('status',ctx=>ctx.reply('V3 online\nStocks: '+config.enableStocks+'\nCrypto: '+config.enableCrypto+'\nMin score: '+config.minSignalScore+'\nCooldown: '+config.cooldownMinutes+'m'));
 bot.command('top',async ctx=>{try{const rows=await getRecentSignals(10);return ctx.reply(rows.length?rows.map((r,i)=>(i+1)+'. '+r.symbol+' · '+r.direction+' · '+r.score+'/100 · '+r.asset_class).join('\n'):'No recorded signals yet.');}catch{return ctx.reply('Signal history unavailable.');}});
 bot.command('stocks',ctx=>ctx.reply('Watching stocks: '+config.stockSymbols.join(', ')));
