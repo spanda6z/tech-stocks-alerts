@@ -1,4 +1,5 @@
 import { Markup } from 'telegraf';
+import { config } from './config.js';
 
 export function formatAlert(stock, rank = null) {
   const percent = Math.abs(stock.dp).toFixed(2);
@@ -27,9 +28,7 @@ export function formatAlert(stock, rank = null) {
 export function getBuyKeyboard(symbol) {
   const tv = `https://www.tradingview.com/symbols/${symbol}/`;
   const yahoo = `https://finance.yahoo.com/quote/${symbol}`;
-  const webull = `https://www.webull.com/quote/nasdaq-${symbol.toLowerCase()}`;
-  // Fallback chart link
-  const chart = `https://www.tradingview.com/chart/?symbol=${symbol}`;
+  const amount = config.defaultBuyAmount;
 
   return Markup.inlineKeyboard([
     [
@@ -37,8 +36,8 @@ export function getBuyKeyboard(symbol) {
       Markup.button.url('📈 Yahoo', yahoo),
     ],
     [
-      Markup.button.url('🟢 Buy / Trade', webull),
-      Markup.button.url('📉 Chart', chart),
+      Markup.button.callback(`🟢 Buy $${amount} Paper`, `buy_${symbol}_${amount}`),
+      Markup.button.callback('📋 Positions', 'positions'),
     ],
   ]);
 }

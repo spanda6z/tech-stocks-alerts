@@ -4,29 +4,182 @@ import { getQuotes } from './finnhub.js';
 import { formatAlert, getBuyKeyboard } from './formatter.js';
 import { canAlert, markAlerted, getStats } from './storage.js';
 import { isMarketOpen } from './marketHours.js';
+import {
+  buyStock,
+  getAccount,
+  getPositions,
+  getPosition,
+} from './alpaca.js';
 
 const bot = new Telegraf(config.telegramToken);
 
-// Simple command to check stats
+// ========== COMMANDS ==========
+
+bot.command('start', async (ctx) => {
+  await ctx.reply(
+    `👋 Welcome to Tech Stocks Alerts Bot\n\n` +
+    `I alert on big Tech stock moves and can place <b>paper trades</b> via Alpaca.\n\n` +
+    `Commands:\n` +
+    `/stats - Alert statistics\n` +
+    `/account - Alpaca paper account info\n` +
+    `/positions - Your open positions\n` +
+    `/buy SYMBOL AMOUNT - Buy stock (e.g. /buy NVDA 100)\n` +
+    `/help - Show this message`,
+    { parse_mode: 'HTML' }
+  );
+});
+
+bot.command('help', async (ctx) => {
+  await ctx.reply(
+    `📖 <b>Commands</b>\n\n` +
+    `/stats – Alert stats\n` +
+    `/account – Paper account balance\n` +
+    `/positions – Open positions\n` +
+    `/buy SYMBOL AMOUNT – Place paper buy\n` +
+    `Example: <code>/buy NVDA 150</code>\n\n` +
+    `Alerts also have a <b>Buy $XX Paper</b> button.`,
+    { parse_mode: 'HTML' }
+  );
+});
+
 bot.command('stats', async (ctx) => {
   const stats = getStats();
   const top = stats.topSymbols
     .map((s, i) => `${i + 1}. ${s.symbol} — ${s.count} alerts`)
     .join('\n') || 'No data yet';
 
-  const text =
+  await ctx.reply(
     `📊 <b>Bot Stats</b>\n\n` +
     `Total Alerts: <b>${stats.totalAlerts}</b>\n` +
     `Unique Stocks: <b>${stats.uniqueSymbols}</b>\n\n` +
-    `<b>Top Alerted:</b>\n${top}`;
-
-  await ctx.reply(text, { parse_mode: 'HTML' });
+    `<b>Top Alerted:</b>\n${top}`,
+    { parse_mode: 'HTML' }
+  );
 });
+
+bot.command('account', async (ctx) => {
+  try {
+    const account = await getAccount();
+    const equity = Number(account.equity).toFixed(2);
+    const cash = Number(account.cash).toFixed(2);
+    const buyingPower = Number(account.buying_power).toFixed(2);
+
+    await ctx.reply(
+      `💰 <b>Alpaca Paper Account</b>\n\n` +
+      `Equity: <b>$${equity}</b>\n` +
+      `Cash: $${cash}\n` +
+      `Buying Power: $${buyingPower}\n` +
+      `Status: ${account.status}`,
+      { parse_mode: 'HTML' }
+    );
+  } catch (err) {
+    await ctx.reply(`❌ Failed to get account: ${err.message}`);
+  }
+});
+
+bot.command('positions', async (ctx) => {
+  try {
+    const positions = await getPositions();
+    if (!positions || positions.length === 0) {
+      return ctx.reply('📭 No open positions.');
+    }
+
+    const lines = positions.map((p) => {
+      const pnl = Number(p.unrealized_pl).toFixed(2);
+      const pnlPercent = (Number(p.unrealized_plpc) * 100).toFixed(2);
+      const emoji = Number(p.unrealized_pl) >= 0 ? '🟢' : '🔴';
+      return `${emoji} <b>${p.symbol}</b>  ${p.qty} shares\n   Avg: $${Number(p.avg_entry_price).toFixed(2)} | PnL: $${pnl} (${pnlPercent}%)`;
+    });
+
+    await ctx.reply(`📋 <b>Open Positions</b>\n\n${lines.join('\n\n')}`, {
+      parse_mode: 'HTML',
+    });
+  } catch (err) {
+    await ctx.reply(`❌ Failed to get positions: ${err.message}`);
+  }
+});
+
+bot.command('buy', async (ctx) => {
+  const parts = ctx.message.text.split(' ').filter(Boolean);
+  if (parts.length < 2) {
+    return ctx.reply('Usage: /buy SYMBOL [AMOUNT]\nExample: /buy NVDA 100');
+  }
+
+  const symbol = parts[1].toUpperCase();
+  const amount = parts[2] ? Number(parts[2]) : config.defaultBuyAmount;
+
+  if (isNaN(amount) || amount <= 0) {
+    return ctx.reply('Invalid amount');
+  }
+
+  try {
+    await ctx.reply(`⏳ Placing paper buy for $${amount} of ${symbol}...`);
+    const order = await buyStock(symbol, amount);
+
+    await ctx.reply(
+      `✅ <b>Paper Order Placed</b>\n\n` +
+      `Symbol: <b>${order.symbol}</b>\n` +
+      `Side: ${order.side}\n` +
+      `Type: ${order.type}\n` +
+      `Status: ${order.status}\n` +
+      `Order ID: <code>${order.id}</code>`,
+      { parse_mode: 'HTML' }
+    );
+  } catch (err) {
+    await ctx.reply(`❌ Order failed: ${err.message}`);
+  }
+});
+
+// ========== CALLBACKS (Buy button) ==========
+
+bot.action(/buy_(.+)_(\d+)/, async (ctx) => {
+  const symbol = ctx.match[1];
+  const amount = Number(ctx.match[2]);
+
+  try {
+    await ctx.answerCbQuery(`Buying $${amount} of ${symbol}...`);
+    const order = await buyStock(symbol, amount);
+
+    await ctx.reply(
+      `✅ <b>Paper Buy Executed</b>\n\n` +
+      `${symbol} — $${amount}\n` +
+      `Status: ${order.status}\n` +
+      `Order ID: <code>${order.id}</code>`,
+      { parse_mode: 'HTML' }
+    );
+  } catch (err) {
+    await ctx.answerCbQuery('Order failed');
+    await ctx.reply(`❌ Buy failed for ${symbol}: ${err.message}`);
+  }
+});
+
+bot.action('positions', async (ctx) => {
+  try {
+    await ctx.answerCbQuery();
+    const positions = await getPositions();
+    if (!positions || positions.length === 0) {
+      return ctx.reply('📭 No open positions.');
+    }
+
+    const lines = positions.map((p) => {
+      const pnl = Number(p.unrealized_pl).toFixed(2);
+      const emoji = Number(p.unrealized_pl) >= 0 ? '🟢' : '🔴';
+      return `${emoji} <b>${p.symbol}</b>: ${p.qty} shares | PnL $${pnl}`;
+    });
+
+    await ctx.reply(`📋 <b>Positions</b>\n\n${lines.join('\n')}`, {
+      parse_mode: 'HTML',
+    });
+  } catch (err) {
+    await ctx.reply(`❌ ${err.message}`);
+  }
+});
+
+// ========== ALERT LOOP ==========
 
 async function checkAndAlert() {
   const timestamp = new Date().toISOString();
 
-  // Only run during US market hours
   if (!isMarketOpen()) {
     console.log(`[${timestamp}] Market closed — skipping`);
     return;
@@ -36,13 +189,10 @@ async function checkAndAlert() {
 
   const quotes = await getQuotes(TECH_STOCKS);
 
-  // Filter: must meet both % and $ thresholds
   const movers = quotes
     .filter(q => {
       if (q.dp === undefined || q.d === undefined) return false;
-      const meetsPercent = Math.abs(q.dp) >= config.minPercent;
-      const meetsDollar = Math.abs(q.d) >= config.minDollarChange;
-      return meetsPercent && meetsDollar;
+      return Math.abs(q.dp) >= config.minPercent && Math.abs(q.d) >= config.minDollarChange;
     })
     .sort((a, b) => Math.abs(b.dp) - Math.abs(a.dp));
 
@@ -79,27 +229,23 @@ async function checkAndAlert() {
 
 async function start() {
   if (!config.telegramToken || !config.finnhubKey) {
-    console.error('Missing TELEGRAM_BOT_TOKEN or FINNHUB_API_KEY in .env');
+    console.error('Missing TELEGRAM_BOT_TOKEN or FINNHUB_API_KEY');
     process.exit(1);
   }
 
-  // Launch bot so commands work
   bot.launch();
-  console.log('🤖 Bot commands active');
+  console.log('🤖 Bot commands + callbacks active');
 
-  console.log('🚀 Tech Stocks Alert Bot started (Phase 3)');
+  console.log('🚀 Tech Stocks Alert Bot (Phase 4 - Trading)');
   console.log(`Watching ${TECH_STOCKS.length} tech stocks`);
   console.log(`Min move: ${config.minPercent}% + $${config.minDollarChange}`);
-  console.log(`Max alerts/cycle: ${config.maxAlertsPerCycle}`);
-  console.log(`Poll every ${config.pollInterval / 1000}s | Cooldown: ${config.cooldownMinutes}min`);
-  console.log('Only alerts during US market hours (9:30–16:00 ET)');
-  console.log('Features: Buy buttons + Persistent tracking\n');
+  console.log(`Default buy: $${config.defaultBuyAmount} | Max: $${config.maxBuyAmount}`);
+  console.log(`Alpaca Paper: ${config.alpacaPaper ? 'YES' : 'NO'}`);
+  console.log('Only alerts during US market hours\n');
 
-  // Run immediately, then on interval
   await checkAndAlert();
   setInterval(checkAndAlert, config.pollInterval);
 
-  // Graceful stop
   process.once('SIGINT', () => bot.stop('SIGINT'));
   process.once('SIGTERM', () => bot.stop('SIGTERM'));
 }

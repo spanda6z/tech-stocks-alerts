@@ -1,40 +1,41 @@
 # Tech Stocks Alerts Bot
 
-Telegram bot that monitors major Technology stocks and posts **high-quality** alerts when they make significant moves.
+Telegram bot that monitors major Technology stocks, posts high-quality alerts, and can place **paper trades** via Alpaca.
 
-Built with Node.js + Telegraf + Finnhub.
+## Phase 4 Features
 
-## Phase 3 Features
-
-- ✅ **Buy Buttons** — Inline keyboard with TradingView, Yahoo, Webull Buy, and Chart links
-- ✅ **Persistent Tracking** — Alerts are saved to disk and survive restarts
-- ✅ **Stats Command** — `/stats` shows total alerts + most alerted stocks
-- ✅ Only alerts during US market hours (9:30 AM – 4:00 PM ET)
-- ✅ Minimum **6%** move + **$1.5** absolute change
-- ✅ Maximum **3 alerts** per check cycle
-- ✅ 90-minute cooldown per stock
-- ✅ Ranked Top Movers (🥇 🥈 🥉)
+- ✅ Real-time Tech stock alerts (market hours only)
+- ✅ Inline **Buy $XX Paper** button on every alert
+- ✅ Alpaca Paper Trading integration
+- ✅ Commands: `/buy`, `/positions`, `/account`, `/stats`
+- ✅ Safety limits (max $ per trade)
+- ✅ Persistent alert tracking
 
 ## Setup
 
-1. Clone the repo
+1. Clone & install
 ```bash
 git clone https://github.com/spanda6z/tech-stocks-alerts.git
 cd tech-stocks-alerts
 npm install
 ```
 
-2. Create `.env`:
-```bash
-cp .env.example .env
+2. Create `.env` from example and fill in:
+
+```env
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHANNEL_ID=
+FINNHUB_API_KEY=
+
+ALPACA_API_KEY=          # from https://app.alpaca.markets/paper/dashboard/overview
+ALPACA_API_SECRET=
+ALPACA_PAPER=true
+
+DEFAULT_BUY_AMOUNT=100
+MAX_BUY_AMOUNT=500
 ```
 
-3. Fill in your keys:
-- `TELEGRAM_BOT_TOKEN`
-- `TELEGRAM_CHANNEL_ID`
-- `FINNHUB_API_KEY`
-
-4. Run:
+3. Run
 ```bash
 npm start
 ```
@@ -43,35 +44,26 @@ npm start
 
 | Command | Description |
 |---------|-------------|
-| `/stats` | Show total alerts and top alerted stocks |
+| `/start` | Welcome + help |
+| `/stats` | Alert statistics |
+| `/account` | Alpaca paper account balance |
+| `/positions` | Open positions + PnL |
+| `/buy SYMBOL [AMOUNT]` | Place paper market buy |
 
-## Configuration
+## How Trading Works
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `MIN_PERCENT_CHANGE` | `6` | Minimum % move required |
-| `MIN_DOLLAR_CHANGE` | `1.5` | Minimum $ move required |
-| `POLL_INTERVAL_MS` | `120000` | Check every 2 minutes |
-| `COOLDOWN_MINUTES` | `90` | Cooldown per stock |
-| `MAX_ALERTS_PER_CYCLE` | `3` | Max alerts sent each cycle |
+1. Bot posts an alert with a **🟢 Buy $100 Paper** button
+2. Click the button (or use `/buy NVDA 150`)
+3. Bot places a **market buy** on your Alpaca **Paper** account using notional (dollar) amount
+4. You get confirmation with Order ID
 
-## Example Alert
+> This is **paper trading only** by default. Real money requires changing `ALPACA_PAPER=false` and using live keys (not recommended until fully tested).
 
-```
-❗️ 7.42% Increase! ❗️
-🥇 Tech Movers #1 is now up 7.42% today
+## Safety
 
-Stock: NVIDIA (NVDA)
-Price: $148.23  |  Change: +10.25
-
-[📊 TradingView] [📈 Yahoo]
-[🟢 Buy / Trade] [📉 Chart]
-```
-
-## Data
-
-Alert history is stored in `/data/alerts.json`  
-Last alert times in `/data/lastAlerted.json`
+- `MAX_BUY_AMOUNT` hard limit
+- Paper mode by default
+- Market hours filter for alerts
 
 ## License
 
