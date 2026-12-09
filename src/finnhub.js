@@ -24,14 +24,27 @@ export async function getBasicFinancials(symbol) {
   return res.json();
 }
 
-/**
- * Get enriched stock data (quote + profile + metrics)
- */
+export async function getCompanyNews(symbol, days = 3) {
+  const to = new Date();
+  const from = new Date();
+  from.setDate(from.getDate() - days);
+
+  const fromStr = from.toISOString().split('T')[0];
+  const toStr = to.toISOString().split('T')[0];
+
+  const url = `${BASE}/company-news?symbol=${symbol}&from=${fromStr}&to=${toStr}&token=${config.finnhubKey}`;
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  const news = await res.json();
+  return Array.isArray(news) ? news.slice(0, 3) : []; // keep latest few
+}
+
 export async function getEnrichedStock(symbol) {
-  const [quote, profile, metrics] = await Promise.all([
+  const [quote, profile, metrics, news] = await Promise.all([
     getQuote(symbol),
     getProfile(symbol),
     getBasicFinancials(symbol),
+    getCompanyNews(symbol, 3),
   ]);
 
   const metric = metrics?.metric || {};
@@ -49,17 +62,17 @@ export async function getEnrichedStock(symbol) {
     low: quote.l,
     open: quote.o,
     prevClose: quote.pc,
+    news: news || [],
   };
 }
 
-// Batch with rate limiting
 export async function getQuotes(symbols) {
   const results = [];
   for (const symbol of symbols) {
     try {
       const data = await getEnrichedStock(symbol);
       results.push(data);
-      await new Promise(r => setTimeout(r, 350)); // stay safe under 60/min
+      await new Promise(r => setTimeout(r, 400));
     } catch (err) {
       console.error(err.message);
     }
@@ -68,6 +81,5 @@ export async function getQuotes(symbols) {
 }
 
 export function getChartUrl(symbol) {
-  // Finviz free chart image
   return `https://charts2.finviz.com/chart.ashx?t=${symbol}&ty=c&ta=1&p=d&s=l`;
 }
