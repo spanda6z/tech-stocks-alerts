@@ -30,14 +30,21 @@ export function getBuyKeyboard(symbol, stock = null) {
   const yahoo = `https://finance.yahoo.com/quote/${symbol}`;
   const amount = config.defaultBuyAmount;
 
-  // Build share text for X
-  let shareText = `🚨 ${symbol} is moving!`;
+  // Better share text for X
+  let shareText = '';
+
   if (stock?.dp) {
     const pct = Math.abs(stock.dp).toFixed(2);
-    const dir = stock.dp >= 0 ? 'up' : 'down';
-    shareText = `🚨 ${symbol} is ${dir} ${pct}% today!\n\nPrice: $${stock.c?.toFixed(2)}`;
+    const dir = stock.dp >= 0 ? '🚀 UP' : '🔻 DOWN';
+    const price = stock.c?.toFixed(2);
+
+    shareText = `${dir} ${pct}% — $${symbol}\n\n`;
+    shareText += `Price: $${price}\n`;
+    shareText += `Real-time Tech stock alerts 🔥\n\n`;
+    shareText += `#${symbol} #TechStocks #StockMarket #Trading`;
+  } else {
+    shareText = `🚨 $${symbol} is moving hard right now!\n\n#${symbol} #TechStocks #Trading`;
   }
-  shareText += `\n\n#TechStocks #${symbol}`;
 
   const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
 
