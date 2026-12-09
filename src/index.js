@@ -1,4 +1,4 @@
-import { Telegraf } from 'telegraf';
+import { Telegraf, Markup } from 'telegraf';
 import { config, TECH_STOCKS } from './config.js';
 import { getQuotes } from './finnhub.js';
 import { formatAlert, getBuyKeyboard } from './formatter.js';
@@ -8,41 +8,44 @@ import {
   buyStock,
   getAccount,
   getPositions,
-  getPosition,
 } from './alpaca.js';
 
 const bot = new Telegraf(config.telegramToken);
 
-// ========== COMMANDS ==========
+// ========== PERSISTENT REPLY KEYBOARD ==========
+const mainMenu = Markup.keyboard([
+  ['📊 Stats', '💰 Account'],
+  ['📋 Positions', '❓ Help'],
+]).resize().persistent();
 
-bot.command('start', async (ctx) => {
+// ========== START & MENU ==========
+
+bot.start(async (ctx) => {
   await ctx.reply(
-    `👋 Welcome to Tech Stocks Alerts Bot\n\n` +
-    `I alert on big Tech stock moves and can place <b>paper trades</b> via Alpaca.\n\n` +
-    `Commands:\n` +
-    `/stats - Alert statistics\n` +
-    `/account - Alpaca paper account info\n` +
-    `/positions - Your open positions\n` +
-    `/buy SYMBOL AMOUNT - Buy stock (e.g. /buy NVDA 100)\n` +
-    `/help - Show this message`,
-    { parse_mode: 'HTML' }
+    `👋 <b>Tech Stocks Alerts Bot</b>\n\n` +
+    `I send real-time alerts on big Tech stock moves and let you place <b>paper trades</b>.\n\n` +
+    `Use the buttons below 👇`,
+    {
+      parse_mode: 'HTML',
+      ...mainMenu,
+    }
   );
 });
 
-bot.command('help', async (ctx) => {
+bot.hears('❓ Help', async (ctx) => {
   await ctx.reply(
-    `📖 <b>Commands</b>\n\n` +
-    `/stats – Alert stats\n` +
-    `/account – Paper account balance\n` +
-    `/positions – Open positions\n` +
-    `/buy SYMBOL AMOUNT – Place paper buy\n` +
-    `Example: <code>/buy NVDA 150</code>\n\n` +
-    `Alerts also have a <b>Buy $XX Paper</b> button + Share on X.`,
-    { parse_mode: 'HTML' }
+    `📖 <b>How to use</b>\n\n` +
+    `• Alerts are posted in the channel with buttons\n` +
+    `• Tap <b>🟢 Buy $XX Paper</b> to place a paper trade\n` +
+    `• Tap <b>𝕏 Share on X</b> to post the alert\n` +
+    `• Use the menu buttons for Stats, Account & Positions\n\n` +
+    `You can also type:\n` +
+    `<code>/buy NVDA 100</code>`,
+    { parse_mode: 'HTML', ...mainMenu }
   );
 });
 
-bot.command('stats', async (ctx) => {
+bot.hears('📊 Stats', async (ctx) => {
   const stats = getStats();
   const top = stats.topSymbols
     .map((s, i) => `${i + 1}. ${s.symbol} — ${s.count} alerts`)
@@ -53,11 +56,11 @@ bot.command('stats', async (ctx) => {
     `Total Alerts: <b>${stats.totalAlerts}</b>\n` +
     `Unique Stocks: <b>${stats.uniqueSymbols}</b>\n\n` +
     `<b>Top Alerted:</b>\n${top}`,
-    { parse_mode: 'HTML' }
+    { parse_mode: 'HTML', ...mainMenu }
   );
 });
 
-bot.command('account', async (ctx) => {
+bot.hears('💰 Account', async (ctx) => {
   try {
     const account = await getAccount();
     const equity = Number(account.equity).toFixed(2);
@@ -70,18 +73,18 @@ bot.command('account', async (ctx) => {
       `Cash: $${cash}\n` +
       `Buying Power: $${buyingPower}\n` +
       `Status: ${account.status}`,
-      { parse_mode: 'HTML' }
+      { parse_mode: 'HTML', ...mainMenu }
     );
   } catch (err) {
-    await ctx.reply(`❌ Failed to get account: ${err.message}`);
+    await ctx.reply(`❌ Failed to get account: ${err.message}`, mainMenu);
   }
 });
 
-bot.command('positions', async (ctx) => {
+bot.hears('📋 Positions', async (ctx) => {
   try {
     const positions = await getPositions();
     if (!positions || positions.length === 0) {
-      return ctx.reply('📭 No open positions.');
+      return ctx.reply('📭 No open positions.', mainMenu);
     }
 
     const lines = positions.map((p) => {
@@ -93,23 +96,30 @@ bot.command('positions', async (ctx) => {
 
     await ctx.reply(`📋 <b>Open Positions</b>\n\n${lines.join('\n\n')}`, {
       parse_mode: 'HTML',
+      ...mainMenu,
     });
   } catch (err) {
-    await ctx.reply(`❌ Failed to get positions: ${err.message}`);
+    await ctx.reply(`❌ Failed to get positions: ${err.message}`, mainMenu);
   }
 });
+
+// Keep text commands working too
+bot.command('stats', async (ctx) => ctx.reply('Use the 📊 Stats button', mainMenu));
+bot.command('account', async (ctx) => ctx.reply('Use the 💰 Account button', mainMenu));
+bot.command('positions', async (ctx) => ctx.reply('Use the 📋 Positions button', mainMenu));
+bot.command('help', async (ctx) => ctx.reply('Use the ❓ Help button', mainMenu));
 
 bot.command('buy', async (ctx) => {
   const parts = ctx.message.text.split(' ').filter(Boolean);
   if (parts.length < 2) {
-    return ctx.reply('Usage: /buy SYMBOL [AMOUNT]\nExample: /buy NVDA 100');
+    return ctx.reply('Usage: /buy SYMBOL [AMOUNT]\nExample: /buy NVDA 100', mainMenu);
   }
 
   const symbol = parts[1].toUpperCase();
   const amount = parts[2] ? Number(parts[2]) : config.defaultBuyAmount;
 
   if (isNaN(amount) || amount <= 0) {
-    return ctx.reply('Invalid amount');
+    return ctx.reply('Invalid amount', mainMenu);
   }
 
   try {
@@ -123,14 +133,14 @@ bot.command('buy', async (ctx) => {
       `Type: ${order.type}\n` +
       `Status: ${order.status}\n` +
       `Order ID: <code>${order.id}</code>`,
-      { parse_mode: 'HTML' }
+      { parse_mode: 'HTML', ...mainMenu }
     );
   } catch (err) {
-    await ctx.reply(`❌ Order failed: ${err.message}`);
+    await ctx.reply(`❌ Order failed: ${err.message}`, mainMenu);
   }
 });
 
-// ========== CALLBACKS (Buy button) ==========
+// ========== INLINE CALLBACKS ==========
 
 bot.action(/buy_(.+)_(\d+)/, async (ctx) => {
   const symbol = ctx.match[1];
@@ -145,11 +155,11 @@ bot.action(/buy_(.+)_(\d+)/, async (ctx) => {
       `${symbol} — $${amount}\n` +
       `Status: ${order.status}\n` +
       `Order ID: <code>${order.id}</code>`,
-      { parse_mode: 'HTML' }
+      { parse_mode: 'HTML', ...mainMenu }
     );
   } catch (err) {
     await ctx.answerCbQuery('Order failed');
-    await ctx.reply(`❌ Buy failed for ${symbol}: ${err.message}`);
+    await ctx.reply(`❌ Buy failed for ${symbol}: ${err.message}`, mainMenu);
   }
 });
 
@@ -158,7 +168,7 @@ bot.action('positions', async (ctx) => {
     await ctx.answerCbQuery();
     const positions = await getPositions();
     if (!positions || positions.length === 0) {
-      return ctx.reply('📭 No open positions.');
+      return ctx.reply('📭 No open positions.', mainMenu);
     }
 
     const lines = positions.map((p) => {
@@ -169,9 +179,10 @@ bot.action('positions', async (ctx) => {
 
     await ctx.reply(`📋 <b>Positions</b>\n\n${lines.join('\n')}`, {
       parse_mode: 'HTML',
+      ...mainMenu,
     });
   } catch (err) {
-    await ctx.reply(`❌ ${err.message}`);
+    await ctx.reply(`❌ ${err.message}`, mainMenu);
   }
 });
 
@@ -234,14 +245,13 @@ async function start() {
   }
 
   bot.launch();
-  console.log('🤖 Bot commands + callbacks active');
+  console.log('🤖 Button-driven bot is running');
 
-  console.log('🚀 Tech Stocks Alert Bot (Phase 4 - Trading + Share)');
+  console.log('🚀 Tech Stocks Alert Bot');
   console.log(`Watching ${TECH_STOCKS.length} tech stocks`);
   console.log(`Min move: ${config.minPercent}% + $${config.minDollarChange}`);
-  console.log(`Default buy: $${config.defaultBuyAmount} | Max: $${config.maxBuyAmount}`);
-  console.log(`Alpaca Paper: ${config.alpacaPaper ? 'YES' : 'NO'}`);
-  console.log('Only alerts during US market hours\n');
+  console.log(`Default buy: $${config.defaultBuyAmount}`);
+  console.log('Features: Buttons + Paper Trading + Share on X\n');
 
   await checkAndAlert();
   setInterval(checkAndAlert, config.pollInterval);
