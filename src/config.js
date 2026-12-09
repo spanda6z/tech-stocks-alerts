@@ -8,7 +8,7 @@ export const config = {
   // Alpaca
   alpacaKey: process.env.ALPACA_API_KEY,
   alpacaSecret: process.env.ALPACA_API_SECRET,
-  alpacaPaper: process.env.ALPACA_PAPER !== 'false', // default true
+  alpacaPaper: process.env.ALPACA_PAPER !== 'false',
 
   // Alert thresholds
   minPercent: Number(process.env.MIN_PERCENT_CHANGE || 6),
@@ -20,6 +20,11 @@ export const config = {
   // Trading
   defaultBuyAmount: Number(process.env.DEFAULT_BUY_AMOUNT || 100),
   maxBuyAmount: Number(process.env.MAX_BUY_AMOUNT || 500),
+
+  // Premium (future)
+  // Later you can check user IDs against a paid list
+  premiumEnabled: process.env.PREMIUM_ENABLED === 'true',
+  premiumUserIds: (process.env.PREMIUM_USER_IDS || '').split(',').filter(Boolean),
 };
 
 // Curated high-quality Tech list
