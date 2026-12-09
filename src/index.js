@@ -1,6 +1,6 @@
 import { Telegraf, Markup } from 'telegraf';
 import { config, TECH_STOCKS } from './config.js';
-import { getQuotes } from './finnhub.js';
+import { getQuotes, getChartUrl } from './finnhub.js';
 import { formatAlert, getBuyKeyboard } from './formatter.js';
 import { canAlert, markAlerted, getStats } from './storage.js';
 import { isMarketOpen } from './marketHours.js';
@@ -35,7 +35,7 @@ bot.start(async (ctx) => {
 bot.hears('❓ Help', async (ctx) => {
   await ctx.reply(
     `📖 <b>How to use</b>\n\n` +
-    `• Alerts are posted in the channel with buttons\n` +
+    `• Alerts are posted in the channel with chart + buttons\n` +
     `• Tap <b>🟢 Buy $XX Paper</b> to place a paper trade\n` +
     `• Tap <b>𝕏 Share on X</b> to post the alert\n` +
     `• Use the menu buttons for Stats, Account & Positions\n\n` +
@@ -102,12 +102,6 @@ bot.hears('📋 Positions', async (ctx) => {
     await ctx.reply(`❌ Failed to get positions: ${err.message}`, mainMenu);
   }
 });
-
-// Keep text commands working too
-bot.command('stats', async (ctx) => ctx.reply('Use the 📊 Stats button', mainMenu));
-bot.command('account', async (ctx) => ctx.reply('Use the 💰 Account button', mainMenu));
-bot.command('positions', async (ctx) => ctx.reply('Use the 📋 Positions button', mainMenu));
-bot.command('help', async (ctx) => ctx.reply('Use the ❓ Help button', mainMenu));
 
 bot.command('buy', async (ctx) => {
   const parts = ctx.message.text.split(' ').filter(Boolean);
@@ -215,13 +209,15 @@ async function checkAndAlert() {
     const stock = movers[i];
     if (!canAlert(stock.symbol, config.cooldownMinutes)) continue;
 
-    const message = formatAlert(stock, i + 1);
+    const caption = formatAlert(stock, i + 1);
     const keyboard = getBuyKeyboard(stock.symbol, stock);
+    const chartUrl = getChartUrl(stock.symbol);
 
     try {
-      await bot.telegram.sendMessage(config.channelId, message, {
+      // Send photo (chart) + rich caption + buttons
+      await bot.telegram.sendPhoto(config.channelId, chartUrl, {
+        caption,
         parse_mode: 'HTML',
-        disable_web_page_preview: true,
         ...keyboard,
       });
 
@@ -229,7 +225,19 @@ async function checkAndAlert() {
       alertsSent++;
       console.log(`✅ Alerted: ${stock.symbol} ${stock.dp.toFixed(2)}%`);
     } catch (err) {
-      console.error(`Failed to send ${stock.symbol}:`, err.message);
+      // Fallback to text-only if image fails
+      console.error(`Photo failed for ${stock.symbol}, sending text:`, err.message);
+      try {
+        await bot.telegram.sendMessage(config.channelId, caption, {
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+          ...keyboard,
+        });
+        markAlerted(stock.symbol, stock);
+        alertsSent++;
+      } catch (err2) {
+        console.error(`Failed completely for ${stock.symbol}:`, err2.message);
+      }
     }
   }
 
@@ -247,11 +255,10 @@ async function start() {
   bot.launch();
   console.log('🤖 Button-driven bot is running');
 
-  console.log('🚀 Tech Stocks Alert Bot');
+  console.log('🚀 Tech Stocks Alert Bot — Rich Alerts + Charts');
   console.log(`Watching ${TECH_STOCKS.length} tech stocks`);
   console.log(`Min move: ${config.minPercent}% + $${config.minDollarChange}`);
-  console.log(`Default buy: $${config.defaultBuyAmount}`);
-  console.log('Features: Buttons + Paper Trading + Share on X\n');
+  console.log('Now sending chart images + full stock data\n');
 
   await checkAndAlert();
   setInterval(checkAndAlert, config.pollInterval);
