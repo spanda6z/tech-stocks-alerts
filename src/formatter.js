@@ -25,10 +25,21 @@ export function formatAlert(stock, rank = null) {
   return text;
 }
 
-export function getBuyKeyboard(symbol) {
+export function getBuyKeyboard(symbol, stock = null) {
   const tv = `https://www.tradingview.com/symbols/${symbol}/`;
   const yahoo = `https://finance.yahoo.com/quote/${symbol}`;
   const amount = config.defaultBuyAmount;
+
+  // Build share text for X
+  let shareText = `🚨 ${symbol} is moving!`;
+  if (stock?.dp) {
+    const pct = Math.abs(stock.dp).toFixed(2);
+    const dir = stock.dp >= 0 ? 'up' : 'down';
+    shareText = `🚨 ${symbol} is ${dir} ${pct}% today!\n\nPrice: $${stock.c?.toFixed(2)}`;
+  }
+  shareText += `\n\n#TechStocks #${symbol}`;
+
+  const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
 
   return Markup.inlineKeyboard([
     [
@@ -38,6 +49,9 @@ export function getBuyKeyboard(symbol) {
     [
       Markup.button.callback(`🟢 Buy $${amount} Paper`, `buy_${symbol}_${amount}`),
       Markup.button.callback('📋 Positions', 'positions'),
+    ],
+    [
+      Markup.button.url('𝕏 Share on X', shareUrl),
     ],
   ]);
 }

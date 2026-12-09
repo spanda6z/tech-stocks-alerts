@@ -37,7 +37,7 @@ bot.command('help', async (ctx) => {
     `/positions – Open positions\n` +
     `/buy SYMBOL AMOUNT – Place paper buy\n` +
     `Example: <code>/buy NVDA 150</code>\n\n` +
-    `Alerts also have a <b>Buy $XX Paper</b> button.`,
+    `Alerts also have a <b>Buy $XX Paper</b> button + Share on X.`,
     { parse_mode: 'HTML' }
   );
 });
@@ -205,7 +205,7 @@ async function checkAndAlert() {
     if (!canAlert(stock.symbol, config.cooldownMinutes)) continue;
 
     const message = formatAlert(stock, i + 1);
-    const keyboard = getBuyKeyboard(stock.symbol);
+    const keyboard = getBuyKeyboard(stock.symbol, stock);
 
     try {
       await bot.telegram.sendMessage(config.channelId, message, {
@@ -236,7 +236,7 @@ async function start() {
   bot.launch();
   console.log('🤖 Bot commands + callbacks active');
 
-  console.log('🚀 Tech Stocks Alert Bot (Phase 4 - Trading)');
+  console.log('🚀 Tech Stocks Alert Bot (Phase 4 - Trading + Share)');
   console.log(`Watching ${TECH_STOCKS.length} tech stocks`);
   console.log(`Min move: ${config.minPercent}% + $${config.minDollarChange}`);
   console.log(`Default buy: $${config.defaultBuyAmount} | Max: $${config.maxBuyAmount}`);
